@@ -20,6 +20,14 @@
               "batchwindow": {
                 "type": "integer"
               },
+              "maxconcurrency": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 1000
+              },
+              "reportbatchfailures": {
+                "type": "boolean"
+              },
               "enabled": {
                 "type": "boolean"
               }
@@ -143,6 +151,12 @@
         },
         "functionurl": {
           "$ref": "#/definitions/lambda_functionurl_schema"
+        },
+        "invoke": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "services": {
           "type": "array",

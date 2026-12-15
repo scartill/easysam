@@ -1,0 +1,21 @@
+prefix: DlqFeatures
+
+import:
+  - backend
+
+buckets:
+  data:
+    public: false
+    lifecycle:
+      - prefix: tmp/
+        expirationdays: 7
+      - prefix: uploads/
+        expirationdays: 30
+        abortincompleteuploaddays: 2
+
+queues:
+  jobs:
+    visibility_timeout: 120
+    dlq:
+      maxreceivecount: 3
+

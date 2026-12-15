@@ -1,0 +1,7 @@
+lambda:
+  name: dlqwatcher
+
+  resources:
+    polls:
+      - jobs-dlq
+

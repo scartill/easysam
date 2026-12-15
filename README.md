@@ -266,6 +266,36 @@ be an API Gateway `sqs` integration target. See the
 [Resource reference](docs/RESOURCE_REFERENCE.md) for all properties and
 operational notes (head-of-line blocking, deduplication window, migration).
 
+#### Dead-letter queues, poll options, bucket lifecycle, function invoke
+
+```yaml
+queues:
+  jobs:
+    dlq:
+      maxreceivecount: 5      # creates queue `jobs-dlq` + RedrivePolicy on `jobs`
+
+buckets:
+  data:
+    public: false
+    lifecycle:
+      - prefix: tmp/
+        expirationdays: 7
+        abortincompleteuploaddays: 1
+
+functions:
+  worker:
+    uri: backend/function/worker
+    polls:
+      - name: jobs
+        maxconcurrency: 10        # ScalingConfig.MaximumConcurrency (2-1000)
+        reportbatchfailures: true # ReportBatchItemFailures
+    invoke:
+      - reporter                  # lambda:InvokeFunction on reporter
+```
+
+See the [Resource reference](docs/RESOURCE_REFERENCE.md) and the `dlqfeatures`
+example.
+
 ### Conditional resources
 
 Conditional keys are resolved against deploy context (`environment`, `target_region`):

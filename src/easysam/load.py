@@ -35,6 +35,9 @@ SUPPORTED_SECTIONS = [
 
 
 STREAM_INTERVAL_SECONDS = 300
+DLQ_SUFFIX = '-dlq'
+DLQ_MAX_RECEIVE_COUNT = 5
+DLQ_RETENTION_SECONDS = 1209600
 
 
 def expand_env_vars(data: Any) -> Any:
@@ -352,6 +355,42 @@ def process_default_streams(resources_data: dict, errors: list[str]):
         resources_data['streams'] = new_streams
 
 
+def process_default_queues(resources_data: dict, errors: list[str]):
+    queues = resources_data.get('queues')
+
+    if not queues:
+        return
+
+    dlqs = {}
+
+    for queue_name, queue in queues.items():
+        if not queue or 'dlq' not in queue:
+            continue
+
+        dlq_config = queue['dlq']
+
+        if not isinstance(dlq_config, dict):
+            # Leave malformed values for schema validation to report
+            continue
+
+        dlq_name = f'{queue_name}{DLQ_SUFFIX}'
+
+        if dlq_name in queues or dlq_name in dlqs:
+            errors.append(f'Queue {queue_name}: companion dead-letter queue {dlq_name} conflicts with a declared queue')
+            continue
+
+        queue['dlq'] = {**dlq_config, 'maxreceivecount': dlq_config.get('maxreceivecount', DLQ_MAX_RECEIVE_COUNT)}
+        dlq = {'message_retention_period': dlq_config.get('message_retention_period', DLQ_RETENTION_SECONDS)}
+
+        # A FIFO queue requires a FIFO dead-letter queue
+        if queue.get('fifo'):
+            dlq['fifo'] = True
+
+        dlqs[dlq_name] = dlq
+
+    queues.update(dlqs)
+
+
 def process_default_paths(resources_data: dict, errors: list[str]):
     for path in resources_data.get('paths', {}).values():
         if 'integration' not in path:
@@ -387,6 +426,7 @@ def process_default_tables(resources_data: dict, errors: list[str]):
 def preprocess_defaults(resources_data: dict, errors: list[str]):
     process_default_searches(resources_data, errors)
     process_default_functions(resources_data, errors)
+    process_default_queues(resources_data, errors)
     process_default_streams(resources_data, errors)
     process_default_tables(resources_data, errors)
     process_default_paths(resources_data, errors)

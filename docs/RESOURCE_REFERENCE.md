@@ -55,6 +55,30 @@ Fields:
 
 - `public` (boolean, required)
 - `extaccesspolicy` (string, optional)
+- `lifecycle` (list of rules, optional): S3 lifecycle rules, see below
+
+### Bucket lifecycle rules
+
+```yaml
+buckets:
+  data:
+    public: false
+    lifecycle:
+      - prefix: tmp/
+        expirationdays: 7
+      - prefix: uploads/
+        abortincompleteuploaddays: 2
+```
+
+Each rule becomes an enabled `LifecycleConfiguration` rule (with the generated `Id` `lifecycle-<n>`) on the bucket. Buckets without `lifecycle` are generated exactly as before.
+
+| Field | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `prefix` | string | yes | Object key prefix the rule applies to. An empty string applies the rule to the whole bucket. |
+| `expirationdays` | integer (>= 1) | one of | Days after creation when objects expire (`ExpirationInDays`). |
+| `abortincompleteuploaddays` | integer (>= 1) | one of | Days after initiation to abort incomplete multipart uploads (`AbortIncompleteMultipartUpload`). |
+
+At least one of `expirationdays` / `abortincompleteuploaddays` is required per rule.
 
 ## Queues
 
@@ -101,6 +125,7 @@ Queue configuration properties:
 | `fifo_throughput_limit` | FIFO | `perQueue` | `perQueue` or `perMessageGroupId`. Automatically set to `perMessageGroupId` when `deduplication_scope` is `messageGroup` (CloudFormation rejects `messageGroup` + `perQueue`). |
 | `visibility_timeout` | any | (unset) | `VisibilityTimeout` in seconds (0–43200). |
 | `message_retention_period` | any | (unset) | `MessageRetentionPeriod` in seconds (60–1209600). |
+| `dlq` | any | (unset) | Dead-letter queue settings, see below. |
 
 FIFO queues work as Lambda event sources (`polls`) and send targets (`send`)
 with no extra configuration. A FIFO queue **cannot** be used as an API Gateway
@@ -110,9 +135,8 @@ with no extra configuration. A FIFO queue **cannot** be used as an API Gateway
 
 - **Head-of-line blocking**: a message that repeatedly fails its `polls`
   consumer blocks all processing for its `MessageGroupId` until it is resolved
-  or expires. Dead-letter/redrive is not yet configurable here, so catch
-  exceptions in the handler and consider `batchsize: 1` to isolate per-record
-  failures.
+  or expires. Configure a `dlq` (see below) so poisoned messages are moved aside,
+  and consider `batchsize: 1` to isolate per-record failures.
 - **Content deduplication window**: with `content_based_deduplication: true`
   (the default), SQS silently drops messages with an identical body sent within
   a 5-minute window.
@@ -122,6 +146,18 @@ with no extra configuration. A FIFO queue **cannot** be used as an API Gateway
   lose in-flight messages.
 - **Name length**: the rendered name `<prefix>-<queue>-<stage>[.fifo]` must stay
   within the SQS 80-character limit; validation flags names that risk exceeding it.
+
+### Dead-letter queues
+
+```yaml
+queues:
+  jobs:
+    dlq:
+      maxreceivecount: 5            # optional, default 5 (1-1000)
+      message_retention_period: 1209600  # optional, default 1209600 (60-1209600)
+```
+
+A queue with `dlq` gets a companion queue named `<queue>-dlq` (same `<prefix>-<name>-<stage>` naming scheme) and a `RedrivePolicy` (`deadLetterTargetArn` + `maxReceiveCount`) on the source queue. The companion queue is a regular declared queue: it can be used in `polls` and `send` of any function as `jobs-dlq` and gets the same generated IAM policies. Declaring a queue that is already named `<queue>-dlq` together with `dlq` on `<queue>` is an error. If the source queue is FIFO, its dead-letter queue is created as FIFO too (an SQS requirement).
 
 ## Streams
 
@@ -216,9 +252,13 @@ functions:
       - name: jobs
         batchsize: 10
         batchwindow: 5
+        maxconcurrency: 10
+        reportbatchfailures: true
         enabled: true
     send:
       - notifications
+    invoke:
+      - other-function
     services:
       - bedrock
       - mqtt
@@ -242,6 +282,9 @@ Notes:
   - `mqtt` (grants IoT publish and describe endpoint access)
   - `budget` (grants `CostExplorerRead` and `BudgetsRead` capabilities to access account cost information)
 - `enabled` can be explicitly set (`true`/`false`) per poll. If not defined, defaults to true.
+- `maxconcurrency` (integer 2-1000, optional) per poll sets `ScalingConfig.MaximumConcurrency` on the SQS event source mapping.
+- `reportbatchfailures` (boolean, optional) per poll sets `FunctionResponseTypes: [ReportBatchItemFailures]`; the handler must then return `batchItemFailures`.
+- `invoke` (list of function keys, optional) grants the function `lambda:InvokeFunction` on those functions of the same app/stage (`<function>-${Stage}`). Targets must be declared functions. No environment variable is generated; pass the target name through `envvars` if the code needs it.
 
 ### Scheduler targets
 

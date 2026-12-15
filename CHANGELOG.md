@@ -1,5 +1,11 @@
 # Unreleased
 
+- Added SQS dead-letter queues: a queue may declare `dlq: {maxreceivecount, message_retention_period}`; EasySAM generates a companion `<queue>-dlq` queue (usable in `polls`/`send`) and a `RedrivePolicy` on the source queue.
+- Added `maxconcurrency` (SQS `ScalingConfig.MaximumConcurrency`) and `reportbatchfailures` (`ReportBatchItemFailures`) options to Lambda `polls`.
+- Added S3 bucket `lifecycle` rules (`prefix`, `expirationdays`, `abortincompleteuploaddays`).
+- Added a Lambda `invoke` list granting `lambda:InvokeFunction` on other functions of the same app/stage.
+- Added `dlqfeatures` example.
+
 # 1.14.0 (2026-10-29)
 
 - Added EventBridge Scheduler support: a Lambda function can declare a `schedules.target` block pointing at another function key to generate a dedicated scheduler IAM role, grant the function `scheduler:*` and `iam:PassRole` permissions, and inject `SCHEDULER_TARGET_ARN` / `SCHEDULER_ROLE_ARN` environment variables for managing schedules that invoke the target.
