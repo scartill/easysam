@@ -1,5 +1,7 @@
 # Unreleased
 
+# 1.15.0 (2026-12-15)
+
 - Added SQS dead-letter queues: a queue may declare `dlq: {maxreceivecount, message_retention_period}`; EasySAM generates a companion `<queue>-dlq` queue (usable in `polls`/`send`) and a `RedrivePolicy` on the source queue.
 - Added `maxconcurrency` (SQS `ScalingConfig.MaximumConcurrency`) and `reportbatchfailures` (`ReportBatchItemFailures`) options to Lambda `polls`.
 - Added S3 bucket `lifecycle` rules (`prefix`, `expirationdays`, `abortincompleteuploaddays`).
