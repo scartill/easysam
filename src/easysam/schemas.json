@@ -9,6 +9,41 @@
         },
         "extaccesspolicy": {
           "type": "string"
+        },
+        "lifecycle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "prefix": {
+                "type": "string"
+              },
+              "expirationdays": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "abortincompleteuploaddays": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "prefix"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "expirationdays"
+                ]
+              },
+              {
+                "required": [
+                  "abortincompleteuploaddays"
+                ]
+              }
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [
@@ -48,6 +83,22 @@
           "type": "integer",
           "minimum": 60,
           "maximum": 1209600
+        },
+        "dlq": {
+          "type": "object",
+          "properties": {
+            "maxreceivecount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            },
+            "message_retention_period": {
+              "type": "integer",
+              "minimum": 60,
+              "maximum": 1209600
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false
@@ -101,6 +152,14 @@
           },
           "batchwindow": {
             "type": "integer"
+          },
+          "maxconcurrency": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 1000
+          },
+          "reportbatchfailures": {
+            "type": "boolean"
           },
           "enabled": {
             "type": "boolean"
@@ -226,6 +285,12 @@
         },
         "functionurl": {
           "$ref": "#/definitions/lambda_functionurl_schema"
+        },
+        "invoke": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "services": {
           "type": "array",

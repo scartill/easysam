@@ -1,0 +1,14 @@
+lambda:
+  name: worker
+
+  resources:
+    buckets:
+      - data
+    polls:
+      - name: jobs
+        batchsize: 5
+        maxconcurrency: 10
+        reportbatchfailures: true
+    invoke:
+      - reporter
+

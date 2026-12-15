@@ -314,6 +314,24 @@ Resources:
     Type: AWS::S3::Bucket
     Properties:
       BucketName: !Sub "{{ lprefix }}{{ bucket_name }}-${Stage}"
+  {% if bucket.lifecycle %}
+      LifecycleConfiguration:
+        Rules:
+          {% for rule in bucket.lifecycle %}
+          - Id: lifecycle-{{ loop.index }}
+            Status: Enabled
+            {% if rule.prefix %}
+            Prefix: "{{ rule.prefix }}"
+            {% endif %}
+            {% if rule.expirationdays is defined %}
+            ExpirationInDays: {{ rule.expirationdays }}
+            {% endif %}
+            {% if rule.abortincompleteuploaddays is defined %}
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: {{ rule.abortincompleteuploaddays }}
+            {% endif %}
+          {% endfor %}
+  {% endif %}
   {% if bucket.public %}
       PublicAccessBlockConfiguration:
         BlockPublicAcls: false
@@ -399,6 +417,11 @@ Resources:
       {% endif %}
       {% if queue and queue.message_retention_period is defined %}
       MessageRetentionPeriod: {{ queue.message_retention_period }}
+      {% endif %}
+      {% if queue and queue.dlq %}
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt {{ lprefix }}{{ queue_name.replace('-', '') }}dlqQueue.Arn
+        maxReceiveCount: {{ queue.dlq.maxreceivecount }}
       {% endif %}
   {% endfor %}
   {% endif %}  # end queues
@@ -626,6 +649,17 @@ Resources:
         - SQSSendMessagePolicy:
             QueueName: !GetAtt {{ lprefix }}{{ queue.replace('-','') }}Queue.QueueName
         {% endfor %}
+        {% if function.invoke %}
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action:
+                - lambda:InvokeFunction
+              Resource:
+                {% for target in function.invoke %}
+                - !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:{{ target }}-${Stage}"
+                {% endfor %}
+        {% endif %}
         {% for service in function.services %}
           {% if service == 'comprehend' %}
         - ComprehendBasicAccessPolicy: {}
@@ -733,6 +767,14 @@ Resources:
             {% endif %}
             {% if poll.batchwindow is defined %}
             MaximumBatchingWindowInSeconds: {{ poll.batchwindow }}
+            {% endif %}
+            {% if poll.maxconcurrency is defined %}
+            ScalingConfig:
+              MaximumConcurrency: {{ poll.maxconcurrency }}
+            {% endif %}
+            {% if poll.reportbatchfailures %}
+            FunctionResponseTypes:
+              - ReportBatchItemFailures
             {% endif %}
         {% endfor %}
         {% if paths is defined %}

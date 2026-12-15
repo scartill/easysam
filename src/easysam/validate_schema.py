@@ -171,6 +171,12 @@ def validate_lambda(resources_data: dict, errors: list[str]):
 
                 continue
 
+        for target in details.get('invoke', []):
+            if target not in resources_data.get('functions', {}):
+                errors.append(f'Lambda {lambda_name}: Invoke {target} must be a valid function')
+
+                continue
+
         for stream in details.get('streams', []):
             if stream not in resources_data.get('streams', {}):
                 errors.append(f'Lambda {lambda_name}: Stream {stream} must be a valid stream')

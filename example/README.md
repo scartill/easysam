@@ -34,6 +34,7 @@ If EasySAM is installed project-locally with uv, replace `easysam` with `uv run 
 | `aoss` | OpenSearch Serverless + DynamoDB Streams indexing | DynamoDB, Lambda, AOSS |
 | `kinesismutltiplebuckets` | Kinesis stream delivery to multiple S3 destinations | Kinesis, Firehose, S3, Lambda |
 | `fifoqueue` | Standard and FIFO SQS queues consumed via Lambda `polls`/`send` | SQS (FIFO), Lambda |
+| `dlqfeatures` | SQS dead-letter queue, poll `maxconcurrency`/`reportbatchfailures`, bucket lifecycle, function `invoke` | SQS, Lambda, S3 |
 
 ## Example notes
 
@@ -138,6 +139,13 @@ easysam --environment prod --target-region eu-west-2 inspect schema example/pris
   `fifo_throughput_limit: perMessageGroupId`, and general queue properties.
 - A Lambda consumes a FIFO queue via `polls` (with `batchsize: 1`) and targets
   another via `send`.
+
+### `dlqfeatures`
+
+- `jobs` queue with a `dlq` (companion `jobs-dlq` queue + `RedrivePolicy`).
+- `worker` polls `jobs` with `maxconcurrency` and `reportbatchfailures`, and may
+  invoke `reporter` (`invoke`); `dlqwatcher` polls `jobs-dlq`.
+- `data` bucket with `lifecycle` rules.
 
 ## Cleanup
 
